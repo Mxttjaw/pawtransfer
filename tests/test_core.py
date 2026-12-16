@@ -242,7 +242,7 @@ def test_requests_queue_until_sent(tmp_path, monkeypatch):
         def __enter__(self): return self
         def __exit__(self, *a): return False
 
-    monkeypatch.setattr(feedback.urllib.request, "urlopen", lambda r, timeout=0: sent.append(r) or Resp())
+    monkeypatch.setattr(feedback.urllib.request, "urlopen", lambda r, timeout=0, context=None: sent.append(r) or Resp())
     log = tmp_path / "pawtransfer.log"
     log.write_text("log line")
     feedback.send(st.unsent()[0], {"version": "1.0.0", "device": "iPhone"}, log)

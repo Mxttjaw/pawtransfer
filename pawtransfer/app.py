@@ -205,10 +205,10 @@ class Core:
     # ------------------------------------------------------------ background jobs
 
     def _background(self):
-        """Updates once at start (and then every 6 hours), unsent requests every 5 minutes."""
+        """Updates once at start (and then every hour), unsent requests every 5 minutes."""
         last_update = 0.0
         while not self._stop.is_set():
-            if self.settings["check_updates"] and time.time() - last_update > 6 * 3600:
+            if self.settings["check_updates"] and time.time() - last_update > 3600:
                 last_update = time.time()
                 self.check_update()
             self.flush_requests()

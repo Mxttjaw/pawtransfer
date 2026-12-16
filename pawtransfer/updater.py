@@ -19,7 +19,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from . import REPO, __version__
+from . import HTTPS, REPO, __version__
 
 ASSET = "PawTransfer-win64.zip"
 API = os.environ.get("PAWTRANSFER_API", "https://api.github.com") + f"/repos/{REPO}/releases"
@@ -36,7 +36,7 @@ def newer(remote: str, local: str = __version__) -> bool:
 
 
 def _get(url: str, timeout: float = 10) -> bytes:
-    with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=timeout) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=timeout, context=HTTPS) as r:
         return r.read()
 
 
@@ -73,7 +73,7 @@ def download(rel: dict, progress=lambda done, total: None) -> Path:
     zpath = tmp / ASSET
     h = hashlib.sha256()
     req = urllib.request.Request(rel["zip"], headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=30) as r, open(zpath, "wb") as f:
+    with urllib.request.urlopen(req, timeout=30, context=HTTPS) as r, open(zpath, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
         done = 0
         while chunk := r.read(1 << 20):

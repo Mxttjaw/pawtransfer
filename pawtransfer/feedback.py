@@ -18,6 +18,8 @@ import os
 import urllib.request
 from pathlib import Path
 
+from . import HTTPS
+
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -69,7 +71,7 @@ def send(req: dict, about: dict, attachment: Path | None = None) -> None:
         "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
         "Content-Type": "application/json", "User-Agent": "PawTransfer"})
     try:
-        with urllib.request.urlopen(r, timeout=30) as resp:
+        with urllib.request.urlopen(r, timeout=30, context=HTTPS) as resp:
             if resp.status != 201:
                 raise OSError(f"inbox answered {resp.status}")
     except OSError:
