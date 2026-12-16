@@ -1,9 +1,9 @@
 # Builds dist\PawTransfer\ (the program folder) and dist\PawTransfer-win64.zip (+ .sha256).
 # Run from the repository root:  powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 #
-# If secrets\telegram.json exists (made by tools\telegram-setup.ps1), its bot token
-# and chat id are written into the build so requests from the app reach Telegram.
-# They are never committed: secrets\ and pawtransfer\_config.py are in .gitignore.
+# If secrets\relay.json exists (topic and public key of the relay, see tools\relay\README.md),
+# it is written into the build so requests from the app reach Telegram.
+# Never committed: secrets\ and pawtransfer\_config.py are in .gitignore.
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path "$PSScriptRoot\..").Path
 Set-Location $root
@@ -14,13 +14,15 @@ if (-not (Test-Path $py)) {
 }
 
 $cfg = "$root\pawtransfer\_config.py"
-$secret = "$root\secrets\telegram.json"
-if (Test-Path $secret) {
-    $s = Get-Content $secret -Raw | ConvertFrom-Json
-    "TELEGRAM_TOKEN = '$($s.token)'`nTELEGRAM_CHAT = '$($s.chat)'`n" | Out-File -Encoding ascii $cfg
-    Write-Host "Telegram: configured"
+$secret = "$root\secrets\relay.json"
+if ((Test-Path $secret) -and (([IO.File]::ReadAllText($secret) | ConvertFrom-Json).token)) {
+    $s = [IO.File]::ReadAllText($secret) | ConvertFrom-Json
+    $pem = ($s.pubkey -replace "`r", "").Trim()
+    $q = "'" * 3
+    [IO.File]::WriteAllText($cfg, "INBOX_REPO = '$($s.inbox)'`nINBOX_TOKEN = '$($s.token)'`nRELAY_PUBKEY = $q$pem$q`n", (New-Object Text.UTF8Encoding $false))
+    Write-Host "Requests: configured"
 } else {
-    Write-Warning "secrets\telegram.json missing: requests will wait in the app until a build has it"
+    Write-Warning "secrets\relay.json has no inbox token: requests will wait in the app until a build has it"
     if (Test-Path $cfg) { Remove-Item $cfg }
 }
 
@@ -41,6 +43,7 @@ if (Test-Path "$root\dist") { Remove-Item -Recurse -Force "$root\dist" }
     --hidden-import pymobiledevice3.lockdown `
     --hidden-import pymobiledevice3.usbmux `
     --hidden-import pawtransfer._config `
+    --hidden-import truststore `
     --exclude-module tkinter --exclude-module IPython --exclude-module pytest `
     "$root\packaging\launcher.py"
 if ($LASTEXITCODE) { throw "PyInstaller failed" }

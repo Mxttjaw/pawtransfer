@@ -223,28 +223,42 @@ def test_settings_persist_and_reject_wrong_types(tmp_path):
 
 
 def test_requests_queue_until_sent(tmp_path, monkeypatch):
+    import base64, importlib.util
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    spec = importlib.util.spec_from_file_location("relay", Path(__file__).parents[1] / "tools" / "relay" / "relay.py")
+    relay = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(relay)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+    monkeypatch.setattr(feedback, "config", lambda: ("me/inbox", "tok", pem.decode()))
     st = store.Store(tmp_path / "db.sqlite")
     rid = st.add_request("bug", "Il video 12 non si copia", True)
     assert [r["id"] for r in st.unsent()] == [rid]
     sent = []
-    monkeypatch.setenv("PAWTRANSFER_TG_TOKEN", "123:abc")
-    monkeypatch.setenv("PAWTRANSFER_TG_CHAT", "42")
-    monkeypatch.setattr(feedback, "_post", lambda url, body, ctype, timeout=20: sent.append((url, body)) or {"ok": True})
+
+    class Resp:
+        status = 201
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    monkeypatch.setattr(feedback.urllib.request, "urlopen", lambda r, timeout=0: sent.append(r) or Resp())
     log = tmp_path / "pawtransfer.log"
     log.write_text("log line")
-    feedback.send(st.unsent()[0], "v1.0.0 · Windows", log)
+    feedback.send(st.unsent()[0], {"version": "1.0.0", "device": "iPhone"}, log)
     st.mark_request(rid, True)
     assert not st.unsent()
-    msg = json.loads(sent[0][1])
-    assert msg["chat_id"] == "42" and "Problema" in msg["text"] and "Il video 12" in msg["text"]
-    assert sent[1][0].endswith("/sendDocument") and b"log line" in sent[1][1]
+    assert sent[0].full_url.endswith("/repos/me/inbox/issues") and b"Il video" not in sent[0].data   # sealed
+    p = relay.open_sealed(base64.b64decode(json.loads(sent[0].data)["body"]), key)
+    assert p["kind"] == "bug" and p["text"] == "Il video 12 non si copia" and p["log"] == "log line"
+    cap, rest = relay.caption({**p, "text": "<b>x</b>"})
+    assert "&lt;b&gt;" in cap and not rest
 
 
 def test_feedback_not_configured_raises(monkeypatch):
-    monkeypatch.delenv("PAWTRANSFER_TG_TOKEN", raising=False)
-    monkeypatch.setattr(feedback, "config", lambda: ("", ""))
+    monkeypatch.setattr(feedback, "config", lambda: ("", "", ""))
     with pytest.raises(OSError):
-        feedback.send({"kind": "idea", "text": "x"}, "")
+        feedback.send({"id": 1, "kind": "idea", "text": "x"}, {})
 
 
 def test_update_versions_and_checksum(tmp_path, monkeypatch):

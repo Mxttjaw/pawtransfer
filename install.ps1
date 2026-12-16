@@ -1,10 +1,10 @@
 # PawTransfer: installa o aggiorna l'app per l'utente corrente, senza permessi di amministratore.
-# Uso (PowerShell):  irm https://raw.githubusercontent.com/OWNER/pawtransfer/main/install.ps1 | iex
+# Uso (PowerShell):  irm https://raw.githubusercontent.com/Mxttjaw/pawtransfer/main/install.ps1 | iex
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Repo = 'OWNER/pawtransfer'
+$Repo = 'Mxttjaw/pawtransfer'
 $Dest = Join-Path $env:LOCALAPPDATA 'Programs\PawTransfer'
 $Tmp = Join-Path $env:TEMP ('pawtransfer-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $Tmp | Out-Null

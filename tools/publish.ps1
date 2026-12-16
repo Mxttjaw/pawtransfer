@@ -14,12 +14,15 @@ $repo = "$owner/pawtransfer"
 
 # the repository name goes into the app (updates) and into the installer
 foreach ($f in @("$root\pawtransfer\__init__.py", "$root\install.ps1", "$root\README.md")) {
-    (Get-Content $f -Raw -Encoding utf8) -replace 'OWNER/pawtransfer', $repo | Set-Content -NoNewline -Encoding utf8 $f
+    [IO.File]::WriteAllText($f, ([IO.File]::ReadAllText($f) -replace 'OWNER/pawtransfer', $repo), (New-Object Text.UTF8Encoding $false))
 }
 
 git add -A
 git commit -m "Publish as $repo" | Out-Null
-$exists = gh repo view $repo 2>$null
+$ErrorActionPreference = 'Continue'   # PS 5.1 turns gh's stderr into an error under Stop
+gh repo view $repo --json name *> $null
+$exists = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = 'Stop'
 if (-not $exists) {
     gh repo create $repo --public --source $root --description "Foto e video dall'iPhone al PC, originali e verificati" --push
 } else {

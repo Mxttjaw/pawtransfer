@@ -311,10 +311,10 @@ class Core:
 
     # ------------------------------------------------------------ requests
 
-    def about(self) -> str:
+    def about(self) -> dict:
         d = self.state.get("device") or {}
-        dev = f"{d.get('product', '')} iOS {d.get('ios', '')}".strip() if d else "nessun iPhone collegato"
-        return f"v{__version__} · Windows {platform.version()} · {dev}"
+        dev = f"{d.get('product', '')} · iOS {d.get('ios', '')}".strip(" ·") if d else "nessun iPhone collegato"
+        return {"version": __version__, "windows": platform.version(), "device": dev}
 
     def send_request(self, kind: str, text: str, diag: bool) -> dict:
         rid = self.store.add_request(kind, text.strip(), diag)

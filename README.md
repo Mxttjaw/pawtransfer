@@ -9,7 +9,7 @@ Foto e video dall'iPhone al PC Windows con il cavo, così come sono sul telefono
 Apri **PowerShell** e incolla:
 
 ```powershell
-irm https://raw.githubusercontent.com/OWNER/pawtransfer/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Mxttjaw/pawtransfer/main/install.ps1 | iex
 ```
 
 L'app finisce sul desktop e nel menu Start. Se manca, viene installata anche **Apple Devices** dal Microsoft Store: è il driver gratuito di Apple che fa vedere l'iPhone a Windows. Gli aggiornamenti arrivano dall'app stessa.
@@ -44,7 +44,8 @@ Senza iPhone: `python tools\make_demo.py <cartella di jpg> demo_iphone` crea un 
 
 - `packaging\build.ps1`: crea `dist\PawTransfer-win64.zip`
 - `tools\release.ps1 1.1.0 "note"`: pubblica una nuova versione
-- `tools\telegram-setup.ps1`: collega la sezione Richieste a Telegram
+- `tools\collega-richieste.ps1`: collega la sezione Richieste (una volta sola)
+- `tools\relay\`: il relay sul server che apre le richieste cifrate e le manda su Telegram
 
 ## Licenze
 

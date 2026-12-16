@@ -1,0 +1,11 @@
+[Unit]
+Description=PawTransfer relay (requests from the app to Telegram)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/pawtransfer-relay/relay.py
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

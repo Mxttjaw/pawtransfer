@@ -14,7 +14,7 @@ Set-Location $root
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "version must look like 1.2.3" }
 
 $init = "$root\pawtransfer\__init__.py"
-(Get-Content $init -Raw) -replace '__version__ = ".*"', "__version__ = `"$Version`"" | Set-Content -NoNewline -Encoding utf8 $init
+[IO.File]::WriteAllText($init, ([IO.File]::ReadAllText($init) -replace '__version__ = ".*"', "__version__ = `"$Version`""), (New-Object Text.UTF8Encoding $false))
 
 powershell -ExecutionPolicy Bypass -File "$root\packaging\build.ps1"
 if ($LASTEXITCODE) { throw "build failed" }
