@@ -694,6 +694,7 @@ async function start() {
   if (init.update) showUpdate(init.update);
   setState(init.state);
   if (init.news) showNews(init.version, init.news);
+  if (S.settings.check_updates) api.check_update().then((u) => { if (u) showUpdate(u); }).catch(() => {});
   if (new URLSearchParams(location.search).get("view")) go(new URLSearchParams(location.search).get("view"));
 }
 

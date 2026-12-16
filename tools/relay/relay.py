@@ -212,7 +212,17 @@ def _call(method, fields: dict, files: dict | None = None):
         raise OSError(body.get("description", "telegram refused"))
 
 
+def keep(p: dict) -> None:
+    """A copy of every request stays on the server (owner only), for whoever works on them."""
+    d = HOME / "requests"
+    d.mkdir(mode=0o700, exist_ok=True)
+    f = d / f"{time.strftime('%Y%m%d-%H%M%S')}-{p.get('id', 0)}.json"
+    f.write_text(json.dumps({k: v for k, v in p.items() if k != "log"}, ensure_ascii=False, indent=1), encoding="utf-8")
+    f.chmod(0o600)
+
+
 def deliver(p: dict):
+    keep(p)
     cap, rest = caption(p)
     _call("sendPhoto", {"caption": cap, "parse_mode": "HTML"}, {"photo": ("richiesta.png", card(p), "image/png")})
     if rest:
