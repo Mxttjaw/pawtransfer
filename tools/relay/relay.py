@@ -220,7 +220,9 @@ def deliver(p: dict):
     if p.get("log"):   # a copy stays on the server too, for whoever fixes the bug
         d = HOME / "logs"
         d.mkdir(mode=0o700, exist_ok=True)
-        (d / f"{time.strftime('%Y%m%d-%H%M%S')}-{p.get('id', 0)}.log").write_text(p["log"], encoding="utf-8")
+        f = d / f"{time.strftime('%Y%m%d-%H%M%S')}-{p.get('id', 0)}.log"
+        f.write_text(p["log"], encoding="utf-8")
+        f.chmod(0o600)
         _call("sendDocument", {"caption": "Log di PawTransfer"},
               {"document": (f"pawtransfer-{p.get('id', 'log')}.log", p["log"].encode(), "text/plain")})
 
