@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="sakura">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PawTransfer</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side" aria-label="Navigazione">
+    <div class="brand">
+      <img src="img/logo.png" alt="" width="40" height="40">
+      <span>PawTransfer</span>
+    </div>
+
+    <button class="device" id="device" type="button" data-go="gallery">
+      <span class="device-icon" data-icon="device-mobile"></span>
+      <span class="device-text">
+        <strong id="device-name">Nessun iPhone</strong>
+        <small id="device-status"><i class="dot"></i><span>Collega il cavo</span></small>
+      </span>
+    </button>
+
+    <nav class="nav">
+      <button type="button" data-go="gallery" class="active"><span data-icon="images"></span>Galleria</button>
+      <button type="button" data-go="history"><span data-icon="clock-counter-clockwise"></span>Trasferimenti</button>
+      <button type="button" data-go="requests"><span data-icon="chat-circle-text"></span>Richieste</button>
+      <button type="button" data-go="settings"><span data-icon="gear-six"></span>Impostazioni</button>
+    </nav>
+
+    <div class="side-foot">
+      <button type="button" class="update-pill" id="update-pill" hidden>
+        <span data-icon="download-simple"></span><span id="update-text">Aggiornamento pronto</span>
+      </button>
+      <small class="version" id="version"></small>
+    </div>
+  </aside>
+
+  <main class="sheet" id="sheet">
+    <!-- GALLERY -->
+    <section class="view" id="view-gallery">
+      <div class="connect" id="connect">
+        <div class="connect-art">
+          <img src="img/logo.png" alt="" width="176" height="176">
+        </div>
+        <h1 id="connect-title">Collega l'iPhone</h1>
+        <p id="connect-text">Usa il cavo USB e sblocca il telefono.</p>
+        <div class="paws" id="connect-paws" hidden aria-hidden="true">
+          <span data-icon="paw-print-fill"></span><span data-icon="paw-print-fill"></span>
+          <span data-icon="paw-print-fill"></span><span data-icon="paw-print-fill"></span>
+        </div>
+        <div class="connect-actions" id="connect-actions"></div>
+      </div>
+
+      <div class="library" id="library" hidden>
+        <header class="title-row">
+          <div>
+            <h1>Galleria</h1>
+            <p class="sub" id="gallery-sub"></p>
+          </div>
+          <div class="zoom" role="group" aria-label="Dimensione anteprime">
+            <button type="button" class="link" id="select-all">Seleziona tutto</button>
+            <button type="button" class="icon-btn" id="zoom-out" aria-label="Anteprime più piccole"><span data-icon="magnifying-glass-minus"></span></button>
+            <button type="button" class="icon-btn" id="zoom-in" aria-label="Anteprime più grandi"><span data-icon="magnifying-glass-plus"></span></button>
+          </div>
+        </header>
+
+        <div class="notice" id="cloud-notice" hidden>
+          <span data-icon="cloud-slash"></span>
+          <p id="cloud-text"></p>
+          <button type="button" class="icon-btn" id="cloud-close" aria-label="Chiudi"><span data-icon="x"></span></button>
+        </div>
+
+        <div class="filters" id="filters">
+          <div class="seg" id="kind-seg" role="radiogroup" aria-label="Tipo">
+            <button type="button" role="radio" data-kind="all" aria-checked="true">Tutto <span class="n" id="n-all"></span></button>
+            <button type="button" role="radio" data-kind="photo" aria-checked="false">Foto <span class="n" id="n-photo"></span></button>
+            <button type="button" role="radio" data-kind="video" aria-checked="false">Video <span class="n" id="n-video"></span></button>
+          </div>
+          <div class="field-inline">
+            <span data-icon="calendar-blank"></span><input type="date" id="date-from" aria-label="Dal giorno">
+            <span>–</span><input type="date" id="date-to" aria-label="Al giorno">
+          </div>
+          <label class="field-inline" id="album-wrap" hidden>
+            <select id="album" aria-label="Album"><option value="">Tutti gli album</option></select>
+          </label>
+          <button type="button" class="chip" id="fav-chip" aria-pressed="false"><span data-icon="heart-fill"></span>Preferiti</button>
+          <button type="button" class="chip" id="new-chip" aria-pressed="false"><span data-icon="check-circle"></span>Solo nuovi</button>
+        </div>
+
+        <div class="days" id="days"></div>
+        <p class="empty" id="gallery-empty" hidden>Nessun elemento con questi filtri.</p>
+      </div>
+
+      <div class="selbar" id="selbar" hidden>
+        <span class="selbar-count"><strong id="sel-count">0</strong> <span id="sel-noun">selezionati</span> · <span id="sel-size"></span></span>
+        <button type="button" class="ghost" id="sel-clear">Deseleziona</button>
+        <button type="button" class="primary" id="sel-copy"><span data-icon="paw-print-fill"></span>Copia sul PC</button>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="view" id="view-history" hidden>
+      <header class="title-row"><div><h1>Trasferimenti</h1><p class="sub">Le copie fatte da questo PC, dalla più recente.</p></div></header>
+      <ul class="jobs" id="jobs"></ul>
+      <p class="empty" id="jobs-empty" hidden>Ancora nessun trasferimento.</p>
+    </section>
+
+    <!-- REQUESTS -->
+    <section class="view" id="view-requests" hidden>
+      <header class="title-row"><div><h1>Richieste</h1><p class="sub">Un'idea, qualcosa che non va, una modifica: arriva subito allo sviluppatore.</p></div></header>
+      <form class="request-form" id="request-form">
+        <div class="seg" id="req-kind" role="radiogroup" aria-label="Tipo di richiesta">
+          <button type="button" role="radio" data-kind="idea" aria-checked="true"><span data-icon="lightbulb"></span>Idea</button>
+          <button type="button" role="radio" data-kind="bug" aria-checked="false"><span data-icon="bug"></span>Problema</button>
+          <button type="button" role="radio" data-kind="other" aria-checked="false"><span data-icon="chat-circle-text"></span>Altro</button>
+        </div>
+        <label class="sr" for="req-text">Testo della richiesta</label>
+        <textarea id="req-text" rows="6" maxlength="3500" placeholder="Cosa ti piacerebbe avere?"></textarea>
+        <label class="check"><input type="checkbox" id="req-diag"><span>Allega il registro dell'app</span></label>
+        <div class="form-foot">
+          <small id="req-status" role="status"></small>
+          <button type="submit" class="primary" id="req-send"><span data-icon="paper-plane-tilt"></span>Invia</button>
+        </div>
+      </form>
+      <h2 class="list-title">Inviate</h2>
+      <ul class="reqs" id="reqs"></ul>
+      <p class="empty" id="reqs-empty" hidden>Nessuna richiesta per ora.</p>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings" hidden>
+      <header class="title-row"><div><h1>Impostazioni</h1></div></header>
+      <div class="settings">
+        <section class="set-group">
+          <h2>Tema</h2>
+          <div class="themes" id="themes" role="radiogroup" aria-label="Tema"></div>
+        </section>
+        <section class="set-group">
+          <h2>Copia</h2>
+          <div class="set-row">
+            <div><strong>Cartella</strong><small id="set-dest"></small></div>
+            <button type="button" class="ghost" id="set-dest-btn"><span data-icon="folder-simple"></span>Cambia</button>
+          </div>
+          <div class="set-row">
+            <div><strong>Organizza</strong><small>Come dividere le foto dentro la cartella</small></div>
+            <div class="seg" id="set-layout" role="radiogroup" aria-label="Organizza">
+              <button type="button" role="radio" data-v="day">Per giorno</button>
+              <button type="button" role="radio" data-v="month">Per mese</button>
+              <button type="button" role="radio" data-v="none">Tutto insieme</button>
+            </div>
+          </div>
+          <label class="set-row"><div><strong>Foto e video separati</strong><small>Due cartelle: Foto e Video</small></div><input type="checkbox" class="switch" data-set="split"></label>
+          <label class="set-row"><div><strong>Video delle Live Photo</strong><small>Copia anche i pochi secondi registrati con la foto</small></div><input type="checkbox" class="switch" data-set="live"></label>
+          <label class="set-row"><div><strong>Versioni modificate</strong><small>Se una foto è stata ritoccata, copia anche la versione ritoccata</small></div><input type="checkbox" class="switch" data-set="edits"></label>
+        </section>
+        <section class="set-group">
+          <h2>Aggiornamenti</h2>
+          <div class="set-row">
+            <div><strong>Versione <span id="set-version"></span></strong><small id="set-update-status">Controllo automatico all'apertura</small></div>
+            <button type="button" class="ghost" id="set-check"><span data-icon="arrow-clockwise"></span>Controlla ora</button>
+          </div>
+          <label class="set-row"><div><strong>Controlla da solo</strong><small>Cerca le nuove versioni all'avvio</small></div><input type="checkbox" class="switch" data-set="check_updates"></label>
+        </section>
+        <section class="set-group">
+          <h2>Assistenza</h2>
+          <div class="set-row">
+            <div><strong>Registro dell'app</strong><small>Utile se qualcosa non funziona</small></div>
+            <button type="button" class="ghost" id="set-logs"><span data-icon="folder-simple"></span>Apri cartella</button>
+          </div>
+          <p class="credits">Le foto e i video vengono copiati così come sono sull'iPhone, senza conversioni. Basato su DCIMDock e pymobiledevice3. Carattere Nunito. Icone Phosphor.</p>
+        </section>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Copy dialog -->
+<dialog class="dialog" id="copy-dialog" aria-labelledby="copy-title">
+  <div class="dlg-body" id="copy-setup">
+    <h2 id="copy-title">Copia sul PC</h2>
+    <div class="field">
+      <span class="label">Cartella</span>
+      <div class="path-row">
+        <span class="path" id="copy-dest"></span>
+        <button type="button" class="ghost" id="copy-dest-btn"><span data-icon="folder-simple"></span>Cambia</button>
+      </div>
+    </div>
+    <label class="field">
+      <span class="label">Nuova cartella dentro</span>
+      <input type="text" id="copy-folder" maxlength="80" placeholder="Per esempio: Venezia" autocomplete="off">
+    </label>
+    <div class="field">
+      <span class="label">Organizza</span>
+      <div class="seg" id="copy-layout" role="radiogroup" aria-label="Organizza">
+        <button type="button" role="radio" data-v="day">Per giorno</button>
+        <button type="button" role="radio" data-v="month">Per mese</button>
+        <button type="button" role="radio" data-v="none">Tutto insieme</button>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="copy-split"><span>Foto e video in due cartelle separate</span></label>
+    <div class="summary" id="copy-summary"></div>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" data-close>Annulla</button>
+      <button type="button" class="primary" id="copy-go"><span data-icon="paw-print-fill"></span><span id="copy-go-text">Copia</span></button>
+    </div>
+  </div>
+
+  <div class="dlg-body" id="copy-progress" hidden>
+    <h2>Sto copiando</h2>
+    <div class="bar" aria-hidden="true"><div class="bar-fill" id="bar-fill"><span class="bar-paw" data-icon="paw-print-fill"></span></div></div>
+    <div class="prog-figures">
+      <strong id="prog-files"></strong>
+      <span id="prog-bytes"></span>
+    </div>
+    <p class="prog-current" id="prog-current"></p>
+    <p class="hint">Tieni il telefono collegato e sbloccato fino alla fine.</p>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" id="copy-cancel">Interrompi</button>
+    </div>
+  </div>
+
+  <div class="dlg-body done" id="copy-done" hidden>
+    <img src="img/logo.png" alt="" width="112" height="112" class="done-art">
+    <h2 id="done-title">Fatto</h2>
+    <p id="done-text"></p>
+    <ul class="done-errors" id="done-errors" hidden></ul>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" data-close>Chiudi</button>
+      <button type="button" class="ghost" id="done-resume" hidden><span data-icon="arrow-clockwise"></span>Riprendi</button>
+      <button type="button" class="primary" id="done-open"><span data-icon="folder-simple"></span>Apri cartella</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Preview -->
+<dialog class="viewer" id="viewer" aria-label="Anteprima">
+  <div class="viewer-top">
+    <div class="viewer-meta"><strong id="v-name"></strong><span id="v-info"></span></div>
+    <button type="button" class="viewer-select" id="v-select"><span data-icon="paw-print"></span><span id="v-select-text">Seleziona</span></button>
+    <button type="button" class="icon-btn" id="v-close" aria-label="Chiudi"><span data-icon="x"></span></button>
+  </div>
+  <div class="viewer-stage" id="v-stage"></div>
+  <button type="button" class="nav-arrow prev" id="v-prev" aria-label="Precedente"><span data-icon="arrow-right"></span></button>
+  <button type="button" class="nav-arrow next" id="v-next" aria-label="Successiva"><span data-icon="arrow-right"></span></button>
+</dialog>
+
+<!-- Update / news -->
+<dialog class="dialog" id="update-dialog" aria-labelledby="update-title">
+  <div class="dlg-body">
+    <h2 id="update-title"></h2>
+    <div class="notes" id="update-notes"></div>
+    <div class="bar" id="update-bar" hidden><div class="bar-fill" id="update-fill"></div></div>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" data-close id="update-later">Più tardi</button>
+      <button type="button" class="primary" id="update-go">Aggiorna ora</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

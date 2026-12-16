@@ -1,0 +1,6 @@
+pymobiledevice3==11.77.5
+pywebview==6.2.1
+pillow==13.0.0
+pillow-heif==1.9.0
+pyinstaller==6.22.3
+pytest==9.2.0

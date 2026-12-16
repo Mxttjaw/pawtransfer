@@ -1,0 +1,17 @@
+.venv/
+build/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+secrets/
+pawtransfer/_config.py
+demo_src/
+demo_iphone/
+.devhome/
+.devserver.log
+.flow.out
+.playwright-cli/
+shots/*.js
+shots/
+.exehome/
