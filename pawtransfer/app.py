@@ -124,11 +124,20 @@ class Core:
         info = self.dev.info(udid)
         self.state["device"] = {"name": info.name or "iPhone", "product": info.product, "ios": info.ios}
         log.info("device %s %s iOS %s", udid, info.product, info.ios)
+        last = None
         while not self._stop.is_set():
             if udid not in self.dev.list_devices():
                 self.set_state("waiting")
                 return
             st, msg = self.dev.pair(udid)
+            if st == "trust":
+                # one request stays open until she taps; asking again would restart the dialog
+                self.set_state("trust", message=msg)
+                log.info("pair: waiting for Trust on the iPhone")
+                st, msg = self.dev.pair(udid, wait=120)
+            if (st, msg) != last:
+                log.info("pair: %s %s", st, msg)
+                last = (st, msg)
             if st == "ready":
                 try:
                     src = self.dev.open_source(udid)

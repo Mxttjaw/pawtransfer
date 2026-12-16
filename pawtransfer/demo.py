@@ -46,7 +46,7 @@ def info(udid: str) -> Device:
     return Device(udid, "iPhone", "iPhone16,1", "18.2")
 
 
-def pair(udid: str, forget: bool = False) -> tuple[str, str]:
+def pair(udid: str, forget: bool = False, wait: float = 0) -> tuple[str, str]:
     if _flag("unplugged") is not None:
         return "gone", ""
     if _flag("locked") is not None:

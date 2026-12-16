@@ -4,5 +4,5 @@ try:   # HTTPS checked by Windows itself: its certificate store and proxy settin
 except ImportError:
     pass
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 REPO = "Mxttjaw/pawtransfer"   # set by tools/publish.ps1 to the GitHub repository with the releases

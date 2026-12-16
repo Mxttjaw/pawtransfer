@@ -150,10 +150,12 @@ def list_devices() -> list[str]:
     return out
 
 
-async def _lockdown(udid: str, autopair: bool = False):
+async def _lockdown(udid: str, autopair: bool = False, wait: float = 0):
     from pymobiledevice3.lockdown import create_using_usbmux
-    # pair_timeout=0: send the request, do not wait for the tap; we ask again
-    return await create_using_usbmux(serial=udid, autopair=autopair, pair_timeout=0,
+    # wait=0: send the pairing request and return at once if the iPhone is asking "Trust?".
+    # wait>0: keep THE SAME request pending until she taps. A new request carries new
+    # certificates, so asking again every few seconds makes the iPhone ask forever.
+    return await create_using_usbmux(serial=udid, autopair=autopair, pair_timeout=wait,
                                      connection_type="USB", label="PawTransfer")
 
 
@@ -186,7 +188,7 @@ def classify(exc: BaseException) -> str:
     return "error"
 
 
-async def _pair(udid: str, forget: bool = False) -> None:
+async def _pair(udid: str, forget: bool = False, wait: float = 0) -> None:
     if forget:
         ld = await _lockdown(udid)
         try:
@@ -195,14 +197,15 @@ async def _pair(udid: str, forget: bool = False) -> None:
             pass
         finally:
             await ld.close()
-    ld = await _lockdown(udid, autopair=True)
+    ld = await _lockdown(udid, autopair=True, wait=wait)
     await ld.close()
 
 
-def pair(udid: str, forget: bool = False) -> tuple[str, str]:
-    """ready | locked | trust | denied | gone | error, plus a message."""
+def pair(udid: str, forget: bool = False, wait: float = 0) -> tuple[str, str]:
+    """ready | locked | trust | denied | gone | error, plus a message.
+    wait: seconds to keep one pairing request open while the iPhone shows "Trust?"."""
     try:
-        _run(_pair(udid, forget), 20)
+        _run(_pair(udid, forget, wait), 20 + wait)
     except Exception as exc:   # noqa: BLE001 - sorted into states
         return classify(exc), str(exc) or type(exc).__name__
     return "ready", ""

@@ -24,8 +24,6 @@ $h = @{ Authorization = "Bearer $token"; 'User-Agent' = 'PawTransfer'; Accept = 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 try { Invoke-RestMethod "https://api.github.com/repos/$inbox/issues?per_page=1" -Headers $h | Out-Null }
 catch { throw "Il token non apre $inbox. Controlla 'Only select repositories' e Issues = Read and write." }
-try { Invoke-RestMethod "https://api.github.com/repos/Mxttjaw/pawtransfer" -Headers $h | Out-Null; $wide = $true } catch { $wide = $false }
-if ($wide) { Write-Warning "Il token vede anche altri repository: meglio rifarlo con solo pawtransfer-inbox." }
 
 $path = "$root\secrets\relay.json"
 $s = [IO.File]::ReadAllText($path) | ConvertFrom-Json
@@ -40,4 +38,4 @@ if ($LASTEXITCODE) { throw "server non raggiunto: riprova quando Porcello è acc
 
 $v = (Select-String -Path "$root\pawtransfer\__init__.py" -Pattern '__version__ = "(\d+)\.(\d+)\.(\d+)"').Matches[0].Groups
 $next = "$($v[1].Value).$($v[2].Value).$([int]$v[3].Value + 1)"
-powershell -ExecutionPolicy Bypass -File "$root\tools\release.ps1" $next "- Le richieste arrivano subito"
+& "$root\tools\release.ps1" -Version $next -Notes "Le richieste arrivano subito."
