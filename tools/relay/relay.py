@@ -30,7 +30,7 @@ from pathlib import Path
 HOME = Path(os.environ.get("RELAY_HOME", Path(__file__).resolve().parent))
 GH = os.environ.get("RELAY_GH", "https://api.github.com")
 TG = os.environ.get("RELAY_TG", "https://api.telegram.org")
-KINDS = {"idea": "Idea", "bug": "Problema", "other": "Messaggio"}
+KINDS = {"idea": "Idea", "bug": "Problema", "other": "Altro"}
 MONTHS = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
 PER_HOUR = 30
 
@@ -142,7 +142,7 @@ def card(p: dict) -> bytes:
         img.alpha_composite(s, (x, y))
         x += 68
     d.text((x, y + 6), "Atlas", font=_font(34, True), fill=INK)
-    kind = KINDS.get(p.get("kind"), "Messaggio")
+    kind = KINDS.get(p.get("kind"), "Altro")
     f_kind = _font(26, True)
     label = f"PawTransfer · {kind}"
     lw = d.textlength(label, font=f_kind)
@@ -169,7 +169,7 @@ def card(p: dict) -> bytes:
 
 def caption(p: dict) -> tuple[str, str]:
     """(caption, rest): the caption carries the whole text when it fits, else the rest follows as a message."""
-    kind = KINDS.get(p.get("kind"), "Messaggio")
+    kind = KINDS.get(p.get("kind"), "Altro")
     head = f"<b>PawTransfer</b> · {kind}\n"
     foot = f"\n<i>{html.escape(when(p.get('at')))} · v{html.escape(str(p.get('version', '?')))} · " \
            f"{html.escape(p.get('device', ''))}</i>"
