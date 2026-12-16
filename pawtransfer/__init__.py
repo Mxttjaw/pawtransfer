@@ -7,5 +7,5 @@ try:   # internet calls (GitHub) are checked by Windows itself: its certificate 
 except ImportError:
     HTTPS = ssl.create_default_context()
 
-__version__ = "1.0.3"
+__version__ = "1.0.4"
 REPO = "Mxttjaw/pawtransfer"   # set by tools/publish.ps1 to the GitHub repository with the releases

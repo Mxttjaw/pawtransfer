@@ -44,6 +44,7 @@ DEFAULTS = {
     "thumb_size": 1,            # 0 small, 1 medium, 2 large
     "seen_version": "",
     "check_updates": True,
+    "install_id": "",
 }
 
 
@@ -96,6 +97,10 @@ class Store:
         self.con = sqlite3.connect(str(self.path), check_same_thread=False)
         self.con.row_factory = sqlite3.Row
         self.con.executescript(SCHEMA)
+        try:   # photos attached to a request (1.0.4)
+            self.con.execute("ALTER TABLE requests ADD COLUMN images TEXT")
+        except sqlite3.OperationalError:
+            pass
         # a job still "running" here means the app was closed or crashed mid-copy
         self.con.execute("UPDATE jobs SET status='interrupted' WHERE status='running'")
         self.con.commit()
@@ -156,8 +161,9 @@ class Store:
         return dict(rows[0]) if rows else None
 
     # ---- requests to the developer
-    def add_request(self, kind, text, diag) -> int:
-        self._q("INSERT INTO requests (at, kind, text, diag) VALUES (?,?,?,?)", (time.time(), kind, text, int(diag)))
+    def add_request(self, kind, text, diag, images: list[str] | None = None) -> int:
+        self._q("INSERT INTO requests (at, kind, text, diag, images) VALUES (?,?,?,?,?)",
+                (time.time(), kind, text, int(diag), json.dumps(images or [])))
         return self.lastrowid
 
     def requests(self) -> list[dict]:

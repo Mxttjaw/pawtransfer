@@ -118,6 +118,11 @@
         </div>
         <label class="sr" for="req-text">Testo della richiesta</label>
         <textarea id="req-text" rows="6" maxlength="3500" placeholder="Cosa ti piacerebbe avere?"></textarea>
+        <div class="req-attach">
+          <ul class="req-thumbs" id="req-thumbs"></ul>
+          <button type="button" class="ghost" id="req-pick"><span data-icon="image"></span>Allega foto</button>
+          <small class="hint" id="req-hint">o incolla uno screenshot con Ctrl+V</small>
+        </div>
         <label class="check"><input type="checkbox" id="req-diag"><span>Allega il registro dell'app</span></label>
         <div class="form-foot">
           <small id="req-status" role="status"></small>

@@ -580,13 +580,55 @@ $("#req-kind").addEventListener("click", (e) => {
   $("#req-diag").checked = S.reqKind === "bug";
   $("#req-text").placeholder = { idea: "Cosa ti piacerebbe avere?", bug: "Cosa stavi facendo e cosa è successo?", other: "Scrivi qui" }[S.reqKind];
 });
+// photos: the picker, Ctrl+V of a screenshot, or a drop on the form; at most 4
+S.reqImages = [];
+const MAX_PICS = 4;
+function renderPics() {
+  $("#req-thumbs").innerHTML = S.reqImages.map((p, i) => `
+    <li class="req-thumb"><img src="${p.thumb}" alt="Foto ${i + 1}">
+      <button type="button" data-i="${i}" aria-label="Togli foto ${i + 1}"><span data-icon="x"></span></button></li>`).join("");
+  icons($("#req-thumbs"));
+  const full = S.reqImages.length >= MAX_PICS;
+  $("#req-pick").disabled = full;
+  $("#req-hint").hidden = full || S.reqImages.length > 0;
+}
+function addPics(list) {
+  S.reqImages = S.reqImages.concat(list || []).slice(0, MAX_PICS);
+  renderPics();
+}
+$("#req-thumbs").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-i]"); if (!b) return;
+  S.reqImages.splice(+b.dataset.i, 1);
+  renderPics();
+});
+$("#req-pick").addEventListener("click", async () => addPics(await api.pick_images()));
+function readAsDataURL(file) {
+  return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(file); });
+}
+async function takeFiles(files) {
+  for (const f of files) {
+    if (!f.type.startsWith("image/") || S.reqImages.length >= MAX_PICS) continue;
+    addPics(await api.paste_image(await readAsDataURL(f)));
+  }
+}
+$("#req-text").addEventListener("paste", (e) => {
+  const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
+  if (files.length) { e.preventDefault(); takeFiles(files); }
+});
+const form = $("#request-form");
+form.addEventListener("dragover", (e) => { e.preventDefault(); form.classList.add("drop"); });
+form.addEventListener("dragleave", () => form.classList.remove("drop"));
+form.addEventListener("drop", (e) => { e.preventDefault(); form.classList.remove("drop"); takeFiles([...e.dataTransfer.files]); });
+
 $("#request-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = $("#req-text").value.trim();
   if (!text) { $("#req-text").focus(); return; }
   $("#req-send").disabled = true;
-  await api.send_request(S.reqKind, text, $("#req-diag").checked);
+  await api.send_request(S.reqKind, text, $("#req-diag").checked, S.reqImages.map((p) => p.id));
   $("#req-text").value = "";
+  S.reqImages = [];
+  renderPics();
   $("#req-send").disabled = false;
   toast("Richiesta inviata");
   loadRequests();

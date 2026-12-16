@@ -29,6 +29,7 @@ def push(n, d):
 core = Core(push)
 api = Api(core, MediaServer(core), [None])
 api.choose_folder = lambda start="": None
+api.pick_images = lambda: []
 core.start()
 
 

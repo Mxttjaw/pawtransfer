@@ -24,7 +24,7 @@ import time
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 HOME = Path(os.environ.get("RELAY_HOME", Path(__file__).resolve().parent))
@@ -33,6 +33,31 @@ TG = os.environ.get("RELAY_TG", "https://api.telegram.org")
 KINDS = {"idea": "Idea", "bug": "Problema", "other": "Altro"}
 MONTHS = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
 PER_HOUR = 30
+PENDING_MAX = 2 * 3600      # a request still in pieces after this long was abandoned by the app
+MODELS = {
+    "iPhone12,1": "iPhone 11", "iPhone12,3": "iPhone 11 Pro", "iPhone12,5": "iPhone 11 Pro Max",
+    "iPhone12,8": "iPhone SE", "iPhone13,1": "iPhone 12 mini", "iPhone13,2": "iPhone 12",
+    "iPhone13,3": "iPhone 12 Pro", "iPhone13,4": "iPhone 12 Pro Max", "iPhone14,4": "iPhone 13 mini",
+    "iPhone14,5": "iPhone 13", "iPhone14,2": "iPhone 13 Pro", "iPhone14,3": "iPhone 13 Pro Max",
+    "iPhone14,6": "iPhone SE", "iPhone14,7": "iPhone 14", "iPhone14,8": "iPhone 14 Plus",
+    "iPhone15,2": "iPhone 14 Pro", "iPhone15,3": "iPhone 14 Pro Max", "iPhone15,4": "iPhone 15",
+    "iPhone15,5": "iPhone 15 Plus", "iPhone16,1": "iPhone 15 Pro", "iPhone16,2": "iPhone 15 Pro Max",
+    "iPhone17,1": "iPhone 16 Pro", "iPhone17,2": "iPhone 16 Pro Max", "iPhone17,3": "iPhone 16",
+    "iPhone17,4": "iPhone 16 Plus", "iPhone17,5": "iPhone 16e",
+}
+
+
+def device_name(dev: str) -> str:
+    """"iPhone15,4 · iOS 27.2.1" -> "iPhone 15 · iOS 27.2.1"."""
+    code, _, rest = (dev or "").partition(" · ")
+    return MODELS.get(code, code) + (f" · {rest}" if rest else "")
+
+
+def who(p: dict) -> str:
+    """Who sent it: the name on the Windows account, and the PC when it adds something."""
+    name = (p.get("sender") or p.get("account") or "").strip()
+    pc = (p.get("pc") or "").strip()
+    return " · ".join(x for x in (name, pc) if x) or "mittente sconosciuto"
 
 
 def log(*a):
@@ -120,7 +145,7 @@ def card(p: dict) -> bytes:
     f_body = _font(44)
     lines = _wrap(ImageDraw.Draw(Image.new("RGB", (1, 1))), p.get("text", "").strip() or "(vuoto)", f_body,
                   W - 2 * M - 16, 9)
-    H = max(480, M + 120 + len(lines) * 60 + 150)
+    H = max(520, M + 120 + len(lines) * 60 + 200)
     img = Image.new("RGBA", (W, H), (5, 5, 7, 255))
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
@@ -158,9 +183,17 @@ def card(p: dict) -> bytes:
         d.text((M + 8, y), ln, font=f_body, fill=INK)
         y += 60
 
-    foot = [when(p.get("at")), f"v{p.get('version', '?')}", p.get("device", "")]
+    foot = [when(p.get("at")), f"v{p.get('version', '?')}", device_name(p.get("device", ""))]
+    if p.get("images"):
+        n = len(p["images"])
+        foot.append("1 foto" if n == 1 else f"{n} foto")
     if p.get("log"):
-        foot.append("log allegato")
+        foot.append("log")
+    f_who = _font(28, True)
+    name = f"da {who(p)}"
+    while d.textlength(name, font=f_who) > W - 2 * M - 16 and len(name) > 4:
+        name = name[:-2] + "…"
+    d.text((M + 8, H - M - 92), name, font=f_who, fill=INK)
     d.text((M + 8, H - M - 44), "   ·   ".join(x for x in foot if x), font=_font(24), fill=DIM)
     out = io.BytesIO()
     img.convert("RGB").save(out, "PNG", optimize=True)
@@ -170,9 +203,9 @@ def card(p: dict) -> bytes:
 def caption(p: dict) -> tuple[str, str]:
     """(caption, rest): the caption carries the whole text when it fits, else the rest follows as a message."""
     kind = KINDS.get(p.get("kind"), "Altro")
-    head = f"<b>PawTransfer</b> · {kind}\n"
+    head = f"<b>PawTransfer</b> · {kind} · da <b>{html.escape(who(p))}</b>\n"
     foot = f"\n<i>{html.escape(when(p.get('at')))} · v{html.escape(str(p.get('version', '?')))} · " \
-           f"{html.escape(p.get('device', ''))}</i>"
+           f"{html.escape(device_name(p.get('device', '')))}</i>"
     text = p.get("text", "").strip()
     q = lambda t: f"<blockquote expandable>{html.escape(t)}</blockquote>"
     if len(head) + len(q(text)) + len(foot) <= 1000:
@@ -217,8 +250,13 @@ def keep(p: dict) -> None:
     d = HOME / "requests"
     d.mkdir(mode=0o700, exist_ok=True)
     f = d / f"{time.strftime('%Y%m%d-%H%M%S')}-{p.get('id', 0)}.json"
-    f.write_text(json.dumps({k: v for k, v in p.items() if k != "log"}, ensure_ascii=False, indent=1), encoding="utf-8")
+    f.write_text(json.dumps({k: v for k, v in p.items() if k not in ("log", "images")}, ensure_ascii=False, indent=1),
+                 encoding="utf-8")
     f.chmod(0o600)
+    for i, b in enumerate(p.get("images") or []):
+        g = d / f"{f.stem}-foto{i + 1}.jpg"
+        g.write_bytes(base64.b64decode(b))
+        g.chmod(0o600)
 
 
 def deliver(p: dict):
@@ -227,6 +265,13 @@ def deliver(p: dict):
     _call("sendPhoto", {"caption": cap, "parse_mode": "HTML"}, {"photo": ("richiesta.png", card(p), "image/png")})
     if rest:
         _call("sendMessage", {"text": rest[:4000], "parse_mode": "HTML", "disable_web_page_preview": "true"})
+    pics = [base64.b64decode(x) for x in p.get("images") or []][:10]
+    if len(pics) == 1:
+        _call("sendPhoto", {}, {"photo": ("foto.jpg", pics[0], "image/jpeg")})
+    elif pics:
+        media = [{"type": "photo", "media": f"attach://p{i}"} for i in range(len(pics))]
+        _call("sendMediaGroup", {"media": json.dumps(media)},
+              {f"p{i}": (f"foto{i + 1}.jpg", b, "image/jpeg") for i, b in enumerate(pics)})
     if p.get("log"):   # a copy stays on the server too, for whoever fixes the bug
         d = HOME / "logs"
         d.mkdir(mode=0o700, exist_ok=True)
@@ -246,11 +291,33 @@ def _gh(method, path, body=None):
         return json.loads(r.read() or b"null")
 
 
+def _comments(number: int) -> list[dict]:
+    out, page = [], 1
+    while True:
+        got = _gh("GET", f"/repos/{CFG['inbox']}/issues/{number}/comments?per_page=100&page={page}")
+        out += got
+        if len(got) < 100:
+            return sorted(out, key=lambda c: c["id"])
+        page += 1
+
+
 def poll_once(key, state: dict) -> int:
     done = 0
     for issue in _gh("GET", f"/repos/{CFG['inbox']}/issues?state=open&per_page=30&direction=asc"):
+        body, comments = issue.get("body") or "", []
+        if body == "pending" or body.startswith("parts "):
+            age = time.time() - datetime.strptime(issue["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=timezone.utc).timestamp()
+            if body == "pending" and age < PENDING_MAX:
+                continue   # the app is still sending the pieces
+            if body.startswith("parts "):
+                comments = _comments(issue["number"])
+                if len(comments) < int(body.split()[1]):
+                    if age < PENDING_MAX:
+                        continue
+                body = "".join(c["body"] for c in comments)
         try:
-            p = open_sealed(base64.b64decode(issue.get("body") or ""), key)
+            p = open_sealed(base64.b64decode(body), key)
             if p.get("app") != "PawTransfer":
                 raise ValueError("unknown app")
         except Exception as exc:   # noqa: BLE001 - noise in the inbox is closed, never forwarded
@@ -265,6 +332,11 @@ def poll_once(key, state: dict) -> int:
             save(state)
             done += 1
             log("delivered", issue["number"], p.get("kind"))
+        for c in comments:   # the pieces are no longer needed
+            try:
+                _gh("DELETE", f"/repos/{CFG['inbox']}/issues/comments/{c['id']}")
+            except Exception:   # noqa: BLE001 - closing the issue is what matters
+                pass
         _gh("PATCH", f"/repos/{CFG['inbox']}/issues/{issue['number']}", {"state": "closed", "body": "consegnata"})
     return done
 

@@ -241,6 +241,7 @@ def test_requests_queue_until_sent(tmp_path, monkeypatch):
         status = 201
         def __enter__(self): return self
         def __exit__(self, *a): return False
+        def read(self): return b'{"number": 7}'
 
     monkeypatch.setattr(feedback.urllib.request, "urlopen", lambda r, timeout=0, context=None: sent.append(r) or Resp())
     log = tmp_path / "pawtransfer.log"

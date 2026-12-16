@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import logging
 import logging.handlers
 import os
 import platform
+import re
 import shutil
 import sys
 import threading
@@ -18,6 +20,31 @@ from . import __version__, feedback, media, store, thumbs, transfer, updater
 from .library import LibraryError
 from .library import read as read_library
 from .model import Cancelled, DeviceError, NoPhotos
+
+
+def sender_name() -> str:
+    """The name on this Windows account (the one shown at sign-in), else the account name."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class UserInfo10(ctypes.Structure):
+                _fields_ = [("name", wintypes.LPWSTR), ("comment", wintypes.LPWSTR),
+                            ("usr_comment", wintypes.LPWSTR), ("full_name", wintypes.LPWSTR)]
+
+            buf = ctypes.c_void_p()
+            netapi = ctypes.WinDLL("netapi32")
+            if netapi.NetUserGetInfo(None, os.environ.get("USERNAME", ""), 10, ctypes.byref(buf)) == 0:
+                try:
+                    full = ctypes.cast(buf, ctypes.POINTER(UserInfo10)).contents.full_name
+                finally:
+                    netapi.NetApiBufferFree(buf)
+                if full and full.strip():
+                    return full.strip()
+        except Exception:   # noqa: BLE001 - the account name will do
+            pass
+    return os.environ.get("USERNAME", "") or platform.node()
 
 log = logging.getLogger("pawtransfer")
 
@@ -277,7 +304,8 @@ class Core:
         job = self.store.new_job(dev, udid, where, len(items), len(files), sum(e.size for e in files),
                                  o, [it.id for it in items])
         engine = transfer.Engine(src, udid, self.store, progress=lambda p: self.emit("progress", {**p, "job": job}),
-                                 present=lambda: udid in self.dev.list_devices())
+                                 present=lambda: udid in self.dev.list_devices(),
+                                 more_source=lambda: self.dev.open_source(udid))
         engine.running = True
         self.engine = engine
         threading.Thread(target=self._transfer, args=(engine, job, items, opts), name="transfer",
@@ -302,7 +330,10 @@ class Core:
         engine.running = False
         status = res.status if not (res.status == "done" and res.failed) else "partial"
         self.store.end_job(job, status, res.copied, res.skipped, len(res.failed), res.failed)
-        log.info("job %d: %s copied=%d skipped=%d failed=%d", job, status, res.copied, res.skipped, len(res.failed))
+        mbs = res.bytes / 1e6 / max(res.seconds, 0.001)
+        log.info("job %d: %s copied=%d skipped=%d failed=%d, %.1f MB in %.1fs = %.1f MB/s, parallel=%d %s",
+                 job, status, res.copied, res.skipped, len(res.failed), res.bytes / 1e6, res.seconds, mbs,
+                 engine.parallel, {k: round(v / 1e6, 1) for k, v in engine.speeds.items()})
         self.emit("transfer_done", {"job": job, "status": status, "copied": res.copied, "skipped": res.skipped,
                                     "failed": len(res.failed), "bytes": res.bytes, "folder": res.folder,
                                     "errors": res.failed[:20]})
@@ -324,10 +355,37 @@ class Core:
     def about(self) -> dict:
         d = self.state.get("device") or {}
         dev = f"{d.get('product', '')} · iOS {d.get('ios', '')}".strip(" ·") if d else "nessun iPhone collegato"
-        return {"version": __version__, "windows": platform.version(), "device": dev}
+        if not self.settings["install_id"]:
+            import secrets
+            self.settings.update({"install_id": secrets.token_hex(3)})
+        return {"version": __version__, "windows": platform.version(), "device": dev, "sender": sender_name(),
+                "account": os.environ.get("USERNAME", ""), "pc": os.environ.get("COMPUTERNAME", platform.node()),
+                "install": self.settings["install_id"]}
 
-    def send_request(self, kind: str, text: str, diag: bool) -> dict:
-        rid = self.store.add_request(kind, text.strip(), diag)
+    def attach(self, data: bytes) -> dict:
+        """A picture for the next request: kept as a small JPEG until it is sent."""
+        import uuid
+        jpg = feedback.prepare_image(data)
+        d = store.data_dir() / "attachments"
+        d.mkdir(exist_ok=True)
+        aid = uuid.uuid4().hex[:12]
+        (d / f"{aid}.jpg").write_bytes(jpg)
+        from PIL import Image
+        im = Image.open(io.BytesIO(jpg))
+        im.thumbnail((160, 160))
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=70)
+        return {"id": aid, "thumb": "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()}
+
+    @staticmethod
+    def attachment_path(aid: str) -> Path | None:
+        if not re.fullmatch(r"[0-9a-f]{12}", aid or ""):
+            return None
+        return store.data_dir() / "attachments" / f"{aid}.jpg"
+
+    def send_request(self, kind: str, text: str, diag: bool, images: list[str] | None = None) -> dict:
+        imgs = [a for a in (images or []) if self.attachment_path(a) and self.attachment_path(a).exists()]
+        rid = self.store.add_request(kind, text.strip(), diag, imgs[:feedback.MAX_IMAGES])
         log.info("request %d (%s)", rid, kind)
         threading.Thread(target=self.flush_requests, name="requests", daemon=True).start()
         return {"id": rid}
@@ -338,8 +396,12 @@ class Core:
         for r in self.store.unsent():
             try:
                 att = store.log_dir() / "pawtransfer.log" if r["diag"] else None
-                feedback.send(r, self.about(), att)
+                pics = [self.attachment_path(a) for a in json.loads(r.get("images") or "[]")]
+                feedback.send(r, self.about(), att, [p for p in pics if p])
                 self.store.mark_request(r["id"], True)
+                for p in pics:
+                    if p:
+                        p.unlink(missing_ok=True)
             except OSError as exc:
                 log.warning("request %d not sent: %s", r["id"], exc)
                 self.store.mark_request(r["id"], False, str(exc))
@@ -414,10 +476,31 @@ class Api:
         if it and data_url.startswith("data:image/jpeg;base64,"):
             self._core.thumbs.save_frame(udid, it, base64.b64decode(data_url.split(",", 1)[1]))
 
-    def send_request(self, kind, text, diag):
+    def send_request(self, kind, text, diag, images=None):
         if not text or not text.strip():
             return {"error": "empty"}
-        return self._core.send_request(kind, text, bool(diag))
+        return self._core.send_request(kind, text, bool(diag), list(images or []))
+
+    def pick_images(self):
+        """The Windows picker; each chosen picture comes back as {id, thumb}."""
+        import webview
+        w = self._window[0]
+        paths = w.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True, file_types=(
+            "Immagini (*.jpg;*.jpeg;*.png;*.heic;*.heif;*.webp;*.bmp;*.gif)", "Tutti i file (*.*)")) or []
+        return self._attach_all(Path(p).read_bytes() for p in list(paths)[:feedback.MAX_IMAGES])
+
+    def paste_image(self, data_url):
+        """A screenshot pasted with Ctrl+V or dropped on the form, as a data: URL."""
+        return self._attach_all([base64.b64decode(data_url.split(",", 1)[1])])
+
+    def _attach_all(self, blobs):
+        out = []
+        for b in blobs:
+            try:
+                out.append(self._core.attach(b))
+            except Exception as exc:   # noqa: BLE001 - not a picture: skip it
+                log.warning("attach: %s", exc)
+        return out
 
     def requests(self):
         return {"items": self._core.store.requests(), "configured": feedback.configured()}
